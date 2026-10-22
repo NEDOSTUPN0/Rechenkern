@@ -1,8 +1,9 @@
 //! Command line interface for Rechenkern.
 
-use std::io::{self, IsTerminal, Read};
+use std::io::{self, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rechenkern::online::{OnlinePlaces, OnlineRates, OnlineWeather};
@@ -31,6 +32,10 @@ struct Args {
     /// "alternatives", "tokens"}.
     #[arg(long)]
     json: bool,
+    /// Answer each line of stdin as it comes, on its own, as one JSON line (as --json, with
+    /// "clock": the answer changes with time), for hosts that keep the process running.
+    #[arg(long)]
+    serve: bool,
     /// Significant digits in answers.
     #[arg(short, long, default_value_t = 10)]
     precision: u32,
@@ -147,13 +152,16 @@ fn main() -> ExitCode {
         Err(e) => return fail(&e),
     };
     let mut calc = Calculator::with_config(config);
-    calc.set_rate_provider(rates);
+    calc.set_rate_provider(rates.clone());
     calc.set_weather_provider(OnlineWeather::default());
     calc.set_place_provider(OnlinePlaces {
         offline: args.offline,
         ..OnlinePlaces::new(dirs::cache_dir().map(|d| d.join("rechenkern/places.json")))
     });
 
+    if args.serve {
+        return serve(calc, rates);
+    }
     if !args.expression.is_empty() {
         let line = args.expression.join(" ");
         if args.json {
@@ -338,6 +346,33 @@ fn locale(kind: &str, region: Option<&str>) -> String {
     let language = general.split(['_', '-', '.', '@']).next().unwrap_or_default();
     let language = if language.is_empty() || language == "C" || language == "POSIX" { "en" } else { language };
     format!("{language}_{region}")
+}
+
+/// Answers each line of stdin on its own as soon as it comes, one JSON line each.
+fn serve(calc: Calculator, rates: OnlineRates) -> ExitCode {
+    // Rates are read once per provider; a fresh one each hour finds a newer cache or downloads.
+    const RATES_AGE: Duration = Duration::from_secs(60 * 60);
+    let mut rates_set = Instant::now();
+    let mut sheet = Sheet::new(calc);
+    let mut out = io::stdout().lock();
+    for line in io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        if rates_set.elapsed() > RATES_AGE {
+            sheet.calculator_mut().set_rate_provider(rates.clone());
+            rates_set = Instant::now();
+        }
+        // A sheet of this one line: nothing carries over from earlier requests.
+        sheet.set_text(&line);
+        let answered = &sheet.lines()[0];
+        let result = answered.answer().map(|a| a.cloned()).map_err(Clone::clone);
+        let mut json = json_line(sheet.calculator(), &line, result, &sheet.highlights(0));
+        json["clock"] = answered.reads_clock().into();
+        // The host closed the pipe: nothing left to answer.
+        if writeln!(out, "{json}").and_then(|_| out.flush()).is_err() {
+            break;
+        }
+    }
+    ExitCode::SUCCESS
 }
 
 /// Calculates a whole text; each input line gets one output line.

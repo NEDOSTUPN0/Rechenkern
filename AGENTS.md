@@ -33,7 +33,8 @@ language calculator engine in the spirit of SoulverCore.
   - Test-only hooks: `tests::CLOCK_READS`/`SHEET_READS` count reads of the clock
     and of earlier lines; `random()` is always 0.5 in these tests.
 - Try things by hand: `cargo run -q -- "10 usd to eur"`, pipe a file into
-  `cargo run -q -- -a` for sheet mode; `--list units|currencies|countries|airports` prints
+  `cargo run -q -- -a` for sheet mode; `--serve` answers each line of stdin on its own as
+  JSON (`"clock"`: the answer changes with time), for hosts that keep the process; `--list units|currencies|countries|airports` prints
   the catalogue as JSON.
 - `nix develop -c cargo bench` times every line of `benches/lines.txt` and the
   sheet `benches/sheet.txt`; `benches/soulver.swift` times SoulverCore on the
