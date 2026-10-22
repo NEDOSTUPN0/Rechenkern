@@ -37,6 +37,13 @@ fn places_and_countries() {
     assert!(rechenkern::countries().len() > 240);
     assert_eq!(rechenkern::country("usa").unwrap().code, "US");
     assert_eq!(rechenkern::country("fr").unwrap().name, "France");
+    // Older zone names count, also where tzdb links them into another country's zone.
+    let code = |zone| rechenkern::country_of_zone(zone).map(|c| c.code);
+    assert_eq!(code("Europe/Kiev"), Some("UA"));
+    assert_eq!(code("US/Eastern"), Some("US"));
+    assert_eq!(code("Iceland"), Some("IS"));
+    assert_eq!(code("Europe/Busingen"), Some("DE"));
+    assert_eq!(code("CET"), None);
     assert!(rechenkern::cities().any(|c| c.name == "kyoto"));
 }
 

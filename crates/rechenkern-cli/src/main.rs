@@ -74,6 +74,9 @@ struct Args {
     /// Local time zone, e.g. America/New_York [default: system].
     #[arg(long)]
     tz: Option<String>,
+    /// Country whose units, currency, dates and week we follow, e.g. DE [default: the time zone's].
+    #[arg(long)]
+    region: Option<String>,
     /// Never download exchange rates; use cached ones.
     #[arg(long)]
     offline: bool,
@@ -270,11 +273,17 @@ fn config(args: &Args) -> Result<Config, String> {
         Some(name) => Some(jiff::tz::TimeZone::get(name).map_err(|e| format!("unknown time zone {name}: {e}"))?),
         None => None,
     };
-    // Numbers follow LC_NUMERIC, dates LC_TIME, the rest LANG.
-    let locale = |vars: &[&str]| vars.iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty()));
-    let base = Config::for_locale(&locale(&["LC_ALL", "LANG"]).unwrap_or_default());
-    let numbers = Config::for_locale(&locale(&["LC_ALL", "LC_NUMERIC", "LANG"]).unwrap_or_default());
-    let times = Config::for_locale(&locale(&["LC_ALL", "LC_TIME", "LANG"]).unwrap_or_default());
+    // The region is where the clock is (an English system in Berlin is en_DE), unless asked.
+    let zone = time_zone.clone().unwrap_or_else(jiff::tz::TimeZone::system);
+    let region = args
+        .region
+        .as_deref()
+        .map(str::to_uppercase)
+        .or_else(|| zone.iana_name().and_then(rechenkern::country_of_zone).map(|country| country.code.to_string()));
+    let numbers = Config::for_locale(&locale("LC_NUMERIC", region.as_deref()));
+    let times = Config::for_locale(&locale("LC_TIME", region.as_deref()));
+    let measures = Config::for_locale(&locale("LC_MEASUREMENT", region.as_deref()));
+    let money = Config::for_locale(&locale("LC_MONETARY", region.as_deref()));
     Ok(Config {
         precision: args.precision.clamp(1, 28),
         side_precision: args.side_precision.map(|p| p.clamp(1, 28)),
@@ -287,14 +296,14 @@ fn config(args: &Args) -> Result<Config, String> {
             None => times.date_order,
         },
         week_start: times.week_start,
-        dollar: args.dollar.as_deref().map_or(base.dollar.clone(), str::to_uppercase),
-        currency: args.currency.as_deref().map(str::to_uppercase).or(base.currency.clone()),
+        dollar: args.dollar.as_deref().map_or(money.dollar.clone(), str::to_uppercase),
+        currency: args.currency.as_deref().map(str::to_uppercase).or(money.currency.clone()),
         angle_unit: if args.degrees { AngleUnit::Degrees } else { AngleUnit::Radians },
         unit_system: match args.unit_system {
             Some(System::Us) => UnitSystem::CustomaryUs,
             Some(System::Imperial) => UnitSystem::Imperial,
             Some(System::Metric) => UnitSystem::Metric,
-            None => base.unit_system,
+            None => measures.unit_system,
         },
         base_font_size: Number::from_i64(args.font_size.into()),
         formatting: Formatting {
@@ -309,11 +318,26 @@ fn config(args: &Args) -> Result<Config, String> {
                 Convert::Scale => ResultConversions::Automatic,
                 Convert::Home => ResultConversions::Home,
             },
+            symbols: money.formatting.symbols,
             ..numbers.formatting
         },
         time_zone,
         ..Config::default()
     })
+}
+
+/// The locale for one kind of setting: its own variable when set (`LC_TIME=de_DE`), otherwise
+/// the language of `LC_ALL` or `LANG` in the region, or that locale as it is without one.
+fn locale(kind: &str, region: Option<&str>) -> String {
+    let var = |name: &str| std::env::var(name).ok().filter(|s| !s.is_empty());
+    if let Some(own) = var(kind) {
+        return own;
+    }
+    let general = var("LC_ALL").or_else(|| var("LANG")).unwrap_or_default();
+    let Some(region) = region else { return general };
+    let language = general.split(['_', '-', '.', '@']).next().unwrap_or_default();
+    let language = if language.is_empty() || language == "C" || language == "POSIX" { "en" } else { language };
+    format!("{language}_{region}")
 }
 
 /// Calculates a whole text; each input line gets one output line.

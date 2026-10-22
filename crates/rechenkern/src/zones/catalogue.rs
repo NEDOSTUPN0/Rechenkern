@@ -20,6 +20,8 @@ pub struct Country {
     pub currency: Option<&'static str>,
     /// Its IANA zones, the principal one first.
     pub zones: Vec<&'static str>,
+    /// Older names of its zones, which systems may still use: "Europe/Kiev".
+    pub old_zones: Vec<&'static str>,
 }
 
 static ALL: LazyLock<Vec<Country>> = LazyLock::new(|| {
@@ -27,9 +29,10 @@ static ALL: LazyLock<Vec<Country>> = LazyLock::new(|| {
     lines
         .filter_map(|line| {
             let mut fields = line.split('\t');
-            let (code, name, currency, zones) = (fields.next()?, fields.next()?, fields.next()?, fields.next()?);
-            let zones = zones.split(',').filter(|z| !z.is_empty()).collect();
-            Some(Country { code, name, currency: (!currency.is_empty()).then_some(currency), zones })
+            let (code, name, currency) = (fields.next()?, fields.next()?, fields.next()?);
+            let mut list = || fields.next().unwrap_or_default().split(',').filter(|z| !z.is_empty()).collect();
+            let (zones, old_zones) = (list(), list());
+            Some(Country { code, name, currency: (!currency.is_empty()).then_some(currency), zones, old_zones })
         })
         .collect()
 });
@@ -50,9 +53,9 @@ pub fn country(name: &str) -> Option<&'static Country> {
     })
 }
 
-/// The country a zone belongs to: "Asia/Tokyo" is Japan's.
+/// The country a zone belongs to: "Asia/Tokyo" is Japan's, and so is "Japan".
 pub fn country_of_zone(id: &str) -> Option<&'static Country> {
-    ALL.iter().find(|c| c.zones.contains(&id))
+    ALL.iter().find(|c| c.zones.contains(&id)).or_else(|| ALL.iter().find(|c| c.old_zones.contains(&id)))
 }
 
 /// A city of the bundled GeoNames list.
