@@ -382,7 +382,7 @@ pub enum Phrase {
     InvestmentReturn,
     /// `time in Tokyo when it is 9am in London`.
     WhenItIs,
-    /// `from 30 to 10 is what % change`.
+    /// `from 30 to 10 is what % change`, `increase 20 by 25%`.
     PercentChange,
     /// `is 17 prime`.
     PrimeCheck,

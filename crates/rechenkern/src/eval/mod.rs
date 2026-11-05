@@ -11,7 +11,7 @@ pub(crate) use time::get as span_field;
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crate::ast::{Direction, Expr, Format, Func, GrowthResult, IncomeTaxPart, LineRef, Op, Rounding, Target};
+use crate::ast::{Direction, Expr, Format, Func, GrowthResult, IncomeTaxPart, LineRef, Op, Rounding, Target, TimeExpr};
 use crate::config::{Config, Now};
 use crate::error::{Error, Result, bail};
 use crate::format::unit_text;
@@ -134,6 +134,7 @@ impl Env<'_> {
                 let answer = self.answer(inner);
                 self.food_as.set(saved);
                 let (value, display) = answer?;
+                lengthless(inner, &value, target)?;
                 self.convert(value, target, display)
             }
             Expr::Food(inner, _) if self.food_as.get().is_none() => self.answer(inner),
@@ -1163,4 +1164,16 @@ fn strftime_pattern(pattern: &str) -> String {
         rest = &rest[c.len_utf8()..];
     }
     out
+}
+
+/// "today in hours" is the length of the day, but "3 weeks ago in days" would lose its 3: a day
+/// moved from another ("today + 2 days", "next week") has no length to convert.
+pub(crate) fn lengthless(inner: &Expr, value: &Value, target: &Target) -> Result<()> {
+    let moved = matches!(inner, Expr::Binary(Op::Add | Op::Sub, ..) | Expr::Time(TimeExpr::Period(..)));
+    match (value, target) {
+        (Value::Moment(_), Target::Unit(unit)) if moved && unit.dim() == Dim::TIME => {
+            bail!("can't convert a date to {}", unit_text(unit, true))
+        }
+        _ => Ok(()),
+    }
 }

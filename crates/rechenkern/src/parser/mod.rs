@@ -207,7 +207,12 @@ impl<'a> Parser<'a> {
         if let Some(stmt) = self.assignment()? {
             return Ok(Some(stmt));
         }
-        Ok(Some(Stmt::Expr(self.value()?)))
+        let value = self.value()?;
+        // "memorial day", "st. patrick's day": words around a unit without an amount make no answer.
+        if matches!(value, Expr::BareUnit(_)) && (0..self.toks.len()).any(|i| self.comment_at(i)) {
+            return Ok(None);
+        }
+        Ok(Some(Stmt::Expr(value)))
     }
 
     /// A whole-line value, with an optional trailing condition:
@@ -618,6 +623,11 @@ impl<'a> Parser<'a> {
             }
             // "10 of 20", "$5 off $20": a number's share of another, as in SoulverCore.
             let share = matches!(op, Op::Of | Op::On | Op::Off) && self.share_before(&lhs);
+            // "$40 on books + $25 on food": before a word that isn't a value, it only describes the amount.
+            if share && self.description_at(self.pos + len) {
+                self.pos += len;
+                continue;
+            }
             // "$500 for team of 5", "$900 on the 5th": words around it make it text.
             if share && (self.comment_at(self.pos - 1) || self.comment_at(self.pos + len)) {
                 return Ok(lhs);
@@ -678,6 +688,16 @@ impl<'a> Parser<'a> {
             _ => false,
         };
         literal && !self.lower(self.pos - 1).is_some_and(|w| words::fraction_word(&w).is_some())
+    }
+
+    /// Comment words at token `i` that end without a value after them: "books" in "$40 on books",
+    /// but not "the" in "$900 on the 5th".
+    fn description_at(&self, i: usize) -> bool {
+        let end = (i..).find(|&k| !self.comment_at(k)).unwrap_or(i);
+        end > i
+            && !self.toks.get(end).is_some_and(|t| {
+                matches!(t.tok, Tok::Num(_) | Tok::Date { .. } | Tok::Clock { .. } | Tok::IsoDateTime(_))
+            })
     }
 
     /// A dot glued to "in" at the cursor: "lbf·in".

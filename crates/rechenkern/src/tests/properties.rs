@@ -12,12 +12,10 @@ use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::test_runner::{Config as Runner, RngSeed};
 
-use super::{CLOCK_READS, SHEET_READS, answer, calculator, config};
-use crate::config::{Config, Now};
-use crate::eval::Env;
+use super::{CLOCK_READS, SHEET_READS, answer, calculator, config, convert};
+use crate::config::Config;
 use crate::number::Number;
 use crate::parser::words;
-use crate::rates::Rates;
 use crate::units::{Unit, registry};
 use crate::value::{Quantity, Value};
 use crate::zones;
@@ -362,30 +360,4 @@ fn unit_pair() -> impl Strategy<Value = (Unit, Unit)> {
     ]
     // "V/V" is a plain number, which takes any unit as it is.
     .prop_filter("a unit", |(from, to)| !from.is_none() && !to.is_none())
-}
-
-/// Converts a quantity as the calculator does, with the test exchange rates.
-fn convert(q: &Quantity, to: &Unit) -> crate::Result<Quantity> {
-    let config = config();
-    let rates = Rates::with_table(super::rates());
-    let vars = HashMap::new();
-    let env = Env {
-        config: &config,
-        now: Now::new(&config),
-        vars: &vars,
-        functions: &HashMap::new(),
-        depth: Cell::default(),
-        lines: &[],
-        tags: Vec::new(),
-        rates: &rates,
-        food_as: Cell::default(),
-        rate_date: Cell::default(),
-        rates_at_hand: Cell::default(),
-        inflation: None,
-        weather: None,
-        variables: None,
-        reads: Default::default(),
-        custom_call: Default::default(),
-    };
-    env.convert_quantity(q, to)
 }

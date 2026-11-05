@@ -465,6 +465,13 @@ impl Parser<'_> {
                             self.eat_word("number");
                             Number::ONE
                         }
+                        // "to the nearest dollar", "nearest cent": a whole one or a part of the currency.
+                        None if let Some((unit, n)) = self.unit_at(self.pos, false)
+                            && let Some(def) = unit.single().filter(|d| d.currency.is_some()) =>
+                        {
+                            self.pos += n;
+                            def.scale
+                        }
                         None => {
                             self.pos = start;
                             return Ok(None);
@@ -556,8 +563,11 @@ impl Parser<'_> {
             }
         }
         if let Some((format, n)) = self.phrase_at(self.pos, &words::FORMATS) {
+            // "Nov 1 to Dec 25": a month and its day, not decimal.
+            let day = self.month_name_at(self.pos)
+                && matches!(self.toks.get(self.pos + n).map(|t| &t.tok), Some(Tok::Num(_)));
             // "in dec" is decimal, but "in days" stays a unit.
-            if self.unit_at(self.pos, false).is_none_or(|(_, m)| m < n) {
+            if !day && self.unit_at(self.pos, false).is_none_or(|(_, m)| m < n) {
                 self.pos += n;
                 return Some(Target::Format(format));
             }

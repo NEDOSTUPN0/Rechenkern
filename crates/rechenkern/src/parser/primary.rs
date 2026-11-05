@@ -26,8 +26,11 @@ impl Parser<'_> {
                 // "the 15th", "on the 15th of next month": a day of a month.
                 let the = self.pos >= 2 && self.toks[self.pos - 2].is_word("the");
                 let starts = self.pos == 2 || (self.pos == 3 && self.toks[0].is_word("on"));
+                // "the 5th of October 2026" is a date like any other.
+                let named = self.words_at(self.pos + 1, &["of"]) && self.month_name_at(self.pos + 2);
                 if the
                     && starts
+                    && !named
                     && let Some(day) = n.to_i64().filter(|d| (1..=31).contains(d))
                     && self.eat_ordinal()
                 {

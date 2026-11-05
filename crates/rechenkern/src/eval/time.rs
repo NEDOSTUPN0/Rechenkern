@@ -332,12 +332,18 @@ impl Env<'_> {
     /// The two ends of a range. A date without a year is read next to the other end:
     /// "Dec 1 to Jan 31" ends next year, "days since Dec 25" starts last year.
     pub(crate) fn range_ends(&self, a: &Expr, b: &Expr) -> Result<(Value, Value)> {
-        // "monday to friday", "friday to friday": the end is the next such day after the start.
-        if let Expr::Time(TimeExpr::Weekday(weekday, None)) = b {
+        // "monday to friday", "friday to friday", "monday 9am to friday 5pm": the end is the
+        // first such day, at its time, after the start.
+        if let Some(weekday) = weekday_end(b) {
             let start = self.endpoint(a)?;
-            if let Value::Moment(m) = &start {
-                let end = m.time.date().nth_weekday(1, *weekday)?;
-                return Ok((start, Value::Moment(self.date_moment(end)?)));
+            if let (Value::Moment(m), Value::Moment(end)) = (&start, self.endpoint(b)?) {
+                let date = m.time.date();
+                let date = if date.weekday() == weekday { date } else { date.nth_weekday(1, weekday)? };
+                let mut time = end.time.with().date(date).build()?;
+                if time <= m.time {
+                    time = time.checked_add(Span::new().weeks(1))?;
+                }
+                return Ok((start, Value::Moment(Moment { time, ..end })));
             }
         }
         if yearless(b) {
@@ -861,6 +867,18 @@ fn orthodox_easter(year: i16) -> Result<Date> {
     let julian = Date::new(year, (n / 31) as i8, (n % 31 + 1) as i8)?;
     // The calendars differ by 13 days from 1900 to 2099.
     Ok(julian.checked_add(days(13))?)
+}
+
+/// The weekday a range ends on, alone or with a time: "friday", "friday 5pm".
+fn weekday_end(e: &Expr) -> Option<Weekday> {
+    match e {
+        Expr::Time(TimeExpr::Weekday(weekday, None)) => Some(*weekday),
+        Expr::Time(TimeExpr::Clock { on: Some(day), .. }) => match **day {
+            Expr::Time(TimeExpr::Weekday(weekday, None)) => Some(weekday),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[cfg(test)]

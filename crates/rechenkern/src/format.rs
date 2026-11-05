@@ -477,7 +477,9 @@ fn with_unit(digits: &str, n: Number, unit: &Unit) -> String {
     if unit.is_none() {
         return digits.to_string();
     }
-    let text = unit_text(unit, n.abs() != Number::ONE);
+    // By the digits shown: "60 minutes in hours" is 1.000…02 hours, written "1 hour".
+    let one = matches!(digits.trim_start_matches(['-', '−']), "1") || n.abs() == Number::ONE;
+    let text = unit_text(unit, !one);
     let tight = matches!(unit.factors().first(), Some(&(id, 1)) if registry().def(id).tight) || text.starts_with('/');
     if tight { format!("{digits}{text}") } else { format!("{digits} {text}") }
 }

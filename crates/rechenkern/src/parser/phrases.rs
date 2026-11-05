@@ -113,7 +113,7 @@ impl Parser<'_> {
             return Ok(Some(expr));
         }
         if on(Phrase::PercentChange)
-            && let Some(expr) = self.percent_change()?
+            && let Some(expr) = self.percent_change()?.or(self.changed_by())
         {
             return Ok(Some(expr));
         }
@@ -198,9 +198,18 @@ impl Parser<'_> {
             } else {
                 continue;
             };
-            // "10 is what % 20" means "of"; "15 is what % after adding 3".
-            let kind = SHARES.iter().copied().find(|kind| self.matches_at(k + 1, &[kind]));
+            // "10 is what % 20" means "of"; "15 is what % after adding 3"; "20 is what % less than 25"
+            // compares the difference with 25, as "off".
+            let than = |words: &[&str]| words.iter().any(|w| self.matches_at(k + 1, &[w, "than"]));
+            let kind = if than(&MORE) {
+                Some("than on")
+            } else if than(&LESS) {
+                Some("than off")
+            } else {
+                SHARES.iter().copied().find(|kind| self.matches_at(k + 1, &[kind]))
+            };
             let from = match kind {
+                Some("than on" | "than off") => k + 3,
                 Some("after") => k + 2 + usize::from(self.matches_at(k + 2, &["adding"])),
                 Some(_) => k + 2,
                 None => k + 1,
@@ -209,7 +218,7 @@ impl Parser<'_> {
             if from >= end || comment {
                 continue;
             }
-            let kind = kind.unwrap_or("of");
+            let kind = kind.map_or("of", |k| k.trim_start_matches("than "));
             let a = self.part(0, at)?;
             let b = self.share_part(kind, from, end)?;
             // "12.5 is what % of $40": a plain number counts in the other's unit.
@@ -854,6 +863,21 @@ impl Parser<'_> {
         Ok(Some(Self::formatted(change(a, b), Format::Percent)))
     }
 
+    /// "increase 20 by 25%", "50 decreased by 10%", "reduce $80 by $5": the amount moved by the other.
+    fn changed_by(&self) -> Option<Expr> {
+        let op = |w: &str| match w {
+            "increase" | "raise" => Some(Op::Add),
+            "decrease" | "reduce" => Some(Op::Sub),
+            _ => None,
+        };
+        let by = self.find(1, &["by"])?;
+        let (amount, op) = match self.lower(0).and_then(|w| op(&w)) {
+            Some(op) => (self.part(1, by), op),
+            None => (self.part(0, by - 1), self.lower(by - 1).and_then(|w| op(w.strip_suffix('d')?))?),
+        };
+        Some(Expr::binary(op, amount.ok()?, self.part(by + 1, self.toks.len()).ok()?))
+    }
+
     /// "time in Tokyo when it is 9am in London", "time in Tokyo when 9am in London".
     fn when_it_is(&self) -> Result<Option<Expr>> {
         let Some(at) = self.find(1, &["when"]) else { return Ok(None) };
@@ -1111,9 +1135,12 @@ impl Parser<'_> {
     }
 }
 
-/// Relative change from `a` to `b`: (b - a) / a.
 /// Words saying what a share is taken of: "20 is what % of 200".
 const SHARES: [&str; 5] = ["of", "on", "off", "with", "after"];
+
+/// Words before "than" in "25 is what % more than 20" and "20 is what % less than 25".
+const MORE: [&str; 6] = ["more", "bigger", "larger", "greater", "higher", "longer"];
+const LESS: [&str; 7] = ["less", "fewer", "smaller", "lower", "shorter", "cheaper", "under"];
 
 /// The share `a` is of `b`: "on" and "off" compare the difference with `b`,
 /// "with" takes the total of both, and "after" adding `b` compares it with what `a` was before.
@@ -1135,6 +1162,7 @@ fn proportion(x: Expr, of: Expr, by: Expr) -> Expr {
     Expr::binary(Op::Mul, Expr::binary(Op::Div, x, of), by)
 }
 
+/// Relative change from `a` to `b`: (b - a) / a.
 fn change(a: Expr, b: Expr) -> Expr {
     Expr::binary(Op::Div, Expr::binary(Op::Sub, b, a.clone()), a)
 }

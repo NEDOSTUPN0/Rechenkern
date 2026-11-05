@@ -117,7 +117,8 @@ impl Parser<'_> {
         let time_unit = |i: usize| self.unit_at(i, true).filter(|(u, _)| u.dim() == Dim::TIME);
         let converted = ["in", "to", "as", "into"].iter().any(|w| self.words_at(self.pos, &[w]));
         let (unit, len) = match converted {
-            // "5:30 in minutes"
+            // "5:30 in minutes", "2:30 in decimal" (2.5 hours)
+            true if self.words_at(self.pos + 1, &["decimal"]) => (reg.get("h"), 0),
             true => time_unit(self.pos + 1).map(|_| (reg.get("h"), 0))?,
             false => time_unit(self.pos).filter(|(u, _)| *u == reg.get("h") || *u == reg.get("min"))?,
         };
@@ -258,6 +259,10 @@ impl Parser<'_> {
             Some((weekday, _)) => MonthDay::Nth(nth, weekday),
             None => MonthDay::Day(nth),
         };
+        // "5th of October 2026 + 35 days" is a date, not the 5th of whatever "October 2026 + 35 days" is.
+        if matches!(pick, MonthDay::Day(_)) && n == 2 && self.month_name_at(self.pos + n + len) {
+            return Ok(None);
+        }
         self.pos += n + len;
         // "third friday of xyz" is no date, rather than the Friday alone.
         let month = self.month_of().map_err(|e| match pick {
@@ -324,6 +329,11 @@ impl Parser<'_> {
             None => return None,
         };
         Some((n, 1))
+    }
+
+    /// The name of a month at token `i`: "October", "oct".
+    pub(super) fn month_name_at(&self, i: usize) -> bool {
+        self.lower(i).is_some_and(|w| words::month(&w).is_some())
     }
 
     /// The month after "of": "the month" (`None`, the next one from today), "next month",
@@ -446,8 +456,8 @@ impl Parser<'_> {
                 let hour = if w == "midnight" { 0 } else { 12 };
                 return self.clock_tail(TimeExpr::Clock { hour, minute: 0, second: Number::ZERO, on: None }).map(Some);
             }
-            "in" if self.operand_follows(1) => {
-                // "in 3 days"
+            // "in 3 days"; but "in days" alone moves nothing.
+            "in" if self.operand_follows(1) && self.unit_at(self.pos + 1, false).is_none() => {
                 self.pos += 1;
                 // "in 3 days at 5pm": a clock time on that day.
                 let mut p = self.clone();

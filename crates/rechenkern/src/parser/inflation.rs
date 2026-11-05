@@ -48,7 +48,8 @@ impl Parser<'_> {
                     break;
                 }
             }
-            let amount = self.part(lead, amount_end)?.boxed();
+            let Ok(amount) = self.part(lead, amount_end) else { return Ok(None) };
+            let amount = amount.boxed();
             let rate = self.inflation_rate(after)?;
             if rate.is_none() && after != end {
                 return Ok(None);
@@ -57,29 +58,29 @@ impl Parser<'_> {
         }
         // "value of $500 from 2020": worth today.
         if lead > 0 && self.matches_at(at - 1, &["from"]) && after == end {
-            return inflation(self.part(lead, at - 1)?.boxed(), year, None, None);
+            return self.part(lead, at - 1).map_or(Ok(None), |a| inflation(a.boxed(), year, None, None));
         }
         // "500 from today in 2030 at 5% inflation"
         if at >= 3 && self.matches_at(at - 3, &["from", "today", "in"]) {
             let rate = self.inflation_rate(after)?;
             if rate.is_some() || after == end {
-                return inflation(self.part(lead, at - 3)?.boxed(), None, year, rate);
+                return self.part(lead, at - 3).map_or(Ok(None), |a| inflation(a.boxed(), None, year, rate));
             }
         }
         // "$100 today in 1990"
         if at >= 2 && self.matches_at(at - 2, &["today", "in"]) && after == end {
-            return inflation(self.part(0, at - 2)?.boxed(), None, year, None);
+            return self.part(0, at - 2).map_or(Ok(None), |a| inflation(a.boxed(), None, year, None));
         }
         let from = at - 1;
         // "$1,000 in 1990 dollars", "€500 in 2001 euros"
         if self.matches_at(from, &["in"])
             && self.unit_at(after, false).is_some_and(|(u, n)| u.is_money() && after + n == end)
         {
-            return inflation(self.part(0, from)?.boxed(), year, None, None);
+            return self.part(0, from).map_or(Ok(None), |a| inflation(a.boxed(), year, None, None));
         }
         // "$100 from 1990 is worth what today", "$100 in 1990 is worth what today"
         if self.matches_at(after, &["is", "worth", "what", "today"]) && after + 4 == end {
-            return inflation(self.part(0, from)?.boxed(), year, None, None);
+            return self.part(0, from).map_or(Ok(None), |a| inflation(a.boxed(), year, None, None));
         }
         // "$100 from 1990 in 2000", "$100 from 1990 to today", "$100 from 2000 worth what in
         // 2010", "what is $100 from 2000 worth in 2010"
@@ -94,13 +95,14 @@ impl Parser<'_> {
             if from == lead {
                 return Ok(None);
             }
-            let amount = || self.part(lead, from).map(Box::new);
+            // "% change from 1201 to 1045" has no amount: some other phrase.
+            let Ok(amount) = self.part(lead, from).map(Box::new) else { return Ok(None) };
             // "what was $100 from 2000 worth": worth today.
             if (self.matches_at(to, &["today"]) && to + 1 == end) || (to == end && to > after) {
-                return inflation(amount()?, year, None, None);
+                return inflation(amount, year, None, None);
             }
             if let Some((later, _)) = self.year_at(to).filter(|&(_, n)| to + n == end && to > after) {
-                return inflation(amount()?, year, Some(later), None);
+                return inflation(amount, year, Some(later), None);
             }
         }
         Ok(None)

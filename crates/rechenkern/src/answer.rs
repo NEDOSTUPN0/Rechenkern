@@ -527,6 +527,7 @@ impl Env<'_> {
                 let source = self.answer(inner);
                 self.food_as.set(saved);
                 let (from, display) = source?;
+                crate::eval::lengthless(inner, &from, target)?;
                 parts.source = Some((from.clone(), display.clone()));
                 parts.target = Some(target.clone());
                 if let Target::Zone(place) = target {

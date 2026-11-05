@@ -30,6 +30,16 @@ language calculator engine in the spirit of SoulverCore.
     with `PROPTEST_RNG_SEED=$RANDOM PROPTEST_CASES=100000 cargo test --release --lib properties`.
     A failure is shrunk to the shortest line: fix it, or exclude the case in the
     property with a comment saying why.
+  - `models.rs`: lines built from a model together with the answer the model works
+    out apart from the engine: days written every way in spans and shifts, clock
+    times across days and weekdays, sums of money between comment words, percentage
+    phrases, one of a unit in the singular. Numbers in text are off there, so a line
+    the engine doesn't understand can't pass by luck. Failures come grouped by
+    template, one group per cause: fix the cause (the parser's decision), not the
+    line, and add a template when a new kind of line goes wrong. Other cases:
+    `MODEL_SEED=$RANDOM cargo test --release --lib models`. `numbers_matter` (ignored)
+    lists lines of a file whose answer doesn't change with one of their numbers:
+    `AUDIT_LINES=lines.txt cargo test --release --lib numbers_matter -- --ignored`.
   - Test-only hooks: `tests::CLOCK_READS`/`SHEET_READS` count reads of the clock
     and of earlier lines; `random()` is always 0.5 in these tests.
 - Try things by hand: `cargo run -q -- "10 usd to eur"`, pipe a file into
@@ -116,6 +126,16 @@ label strip -> `lexer` -> `parser` -> `ast::Stmt` -> `eval::Env` -> `format`.
   value (`pi-e`, `twenty-five`).
 - `of` between an amount and a comment word only describes the amount:
   `2 hours of work at $50/hour` = $100, `1 cup of flour in grams` is an error.
+  So do `on` and `off` after an amount before words that no value follows
+  (`$40 on books and $25 on food` = $65, but `$900 on the 5th` is text).
+- A unit with words around it and no amount is no answer (`memorial day`, as in
+  SoulverCore); written alone it is one of it (`km` = 1 km).
+- A month name followed by a number is a day, never a base target: `Nov 1 to Dec 25`,
+  but `255 to oct`. `5th of October 2026` is a date like `October 5, 2026`
+  (`the 15th of next month` still picks a day of a month).
+- Phrases that look for their words over the whole line (inflation, growth...) give
+  way when their parts don't parse, so other phrases still get the line
+  (`% change from 1201 to 1045` has years, but no amount to inflate).
 - `and` adds amounts, but after a comparison or a boolean it is logic
   (`5 > 3 and 2 > 1`, `true and false`).
 - `/unit` and `per unit` right after a value form a rate at postfix level, so
@@ -332,9 +352,14 @@ label strip -> `lexer` -> `parser` -> `ast::Stmt` -> `eval::Env` -> `format`.
 - `first monday of the month`, `last friday of October`, `the 15th of next month`
   (`TimeExpr::InMonth`); without a month it is the next one from today, also alone
   (`second tuesday`: this month's, or next month's once it has passed). `this sunday` is the one
-  ahead, as the weekday alone; in a range the end is the next such day after the start
-  (`monday to friday` = 4 days, `friday to friday` = 1 week). `week of month`
+  ahead, as the weekday alone; in a range the end is the first such day, at its time, after the
+  start (`monday to friday` = 4 days, `friday to friday` = 1 week, `monday 9am to friday 5pm` =
+  4 days 8 hours, `monday 9am to monday 5pm` = 8 hours). `week of month`
   counts calendar rows from `Config::week_start`. `apr3` is a date.
+- A day moved by an amount (`3 weeks ago`, `next week`) has no length: `in days` is an error, as
+  it would lose the amount; a day as written has one (`today in hours` = 24 hours).
+  `in days` alone moves nothing (`in 3 days` does).
+- A unit is singular when its digits read 1 (`60 minutes in hours` = 1 hour).
 - Bare clock times added are lengths of time, as in SoulverCore (`00:45 + 01:30` = 2 hours
   15 minutes); with am/pm a clock time stays a time of day. Lap times and timecodes
   subtract in a range (`from 01:30:00 to 02:45:30` = 01:15:30); `hh:mm:ss:ff` is a
@@ -381,6 +406,8 @@ label strip -> `lexer` -> `parser` -> `ast::Stmt` -> `eval::Env` -> `format`.
   (`~0xFF` = -256); `~5` is "about 5", as in SoulverCore.
 - `K` glued to a number is a thousand, as in SoulverCore (`3K` = 3,000); kelvins take a
   space (`3 K`).
+- `increase 20 by 25%`, `50 decreased by 10%`, `reduce $80 by $5` add or take the second;
+  `20 is what % less than 25` compares the difference with 25, `25 is what % more than 20` with 20.
 - Percentages are `Value::Percent(p)`: `X + p%`, `p% of X`, `p% on/off X`. A percentage per a
   unit is a quantity in the `%` unit (never read as a word): `5%/year`, `5%/year * 3 years` = 15%.
   A written amount of/on/off another is its share, as in SoulverCore (`10 of 20`

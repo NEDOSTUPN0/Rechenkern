@@ -455,6 +455,8 @@ time in bhx                                  → 19:30 BST
 sunrise in bhx                               → 06:54 BST
 time in bia                                  → 20:30 CEST
 sunrise in bia                               → 07:10 CEST
+time in bih                                  → 20:30 CEST
+sunrise in bih                               → <error: don't know where exactly "bih" is: name a city>
 time in bio                                  → 20:30 CEST
 sunrise in bio                               → 08:00 CEST
 time in birmingham                           → 19:30 BST
@@ -1121,6 +1123,8 @@ time in dominican republic                   → 14:30 UTC-4
 sunrise in dominican republic                → <error: don't know where exactly "dominican republic" is: name a city>
 time in douala                               → 19:30 WAT
 sunrise in douala                            → 06:10 WAT
+time in dprk                                 → Thu, 24 Sep 2026 03:30 KST
+sunrise in dprk                              → <error: don't know where exactly "dprk" is: name a city>
 time in dps                                  → Thu, 24 Sep 2026 02:30 WITA
 sunrise in dps                               → Thu, 24 Sep 2026 06:08 WITA
 time in dqm                                  → 22:30 UTC+4
@@ -1639,6 +1643,8 @@ time in hik                                  → <error: unknown place "hik">
 sunrise in hik                               → <error: unknown place "hik">
 time in hir                                  → Thu, 24 Sep 2026 05:30 UTC+11
 sunrise in hir                               → Thu, 24 Sep 2026 06:09 UTC+11
+time in hk                                   → Thu, 24 Sep 2026 02:30 HKT
+sunrise in hk                                → <error: don't know where exactly "hk" is: name a city>
 time in hkd                                  → <error: can't convert a date to HKD>
 sunrise in hkd                               → <error: can't convert a date to HKD>
 time in hkg                                  → Thu, 24 Sep 2026 02:30 HKT
@@ -2905,6 +2911,8 @@ time in nyo                                  → 20:30 CEST
 sunrise in nyo                               → 06:39 CEST
 time in nyt                                  → Thu, 24 Sep 2026 01:00 UTC+6:30
 sunrise in nyt                               → Thu, 24 Sep 2026 05:54 UTC+6:30
+time in nz                                   → Thu, 24 Sep 2026 06:30 NZST
+sunrise in nz                                → <error: don't know where exactly "nz" is: name a city>
 time in nzdt                                 → Thu, 24 Sep 2026 07:30 NZDT
 sunrise in nzdt                              → <error: don't know where exactly "nzdt" is: name a city>
 time in nzst                                 → Thu, 24 Sep 2026 06:30 NZST
@@ -3173,6 +3181,8 @@ time in pmo                                  → 20:30 CEST
 sunrise in pmo                               → 06:56 CEST
 time in pmv                                  → 14:30 UTC-4
 sunrise in pmv                               → 06:05 UTC-4
+time in png                                  → <error: unknown place "png">
+sunrise in png                               → <error: unknown place "png">
 time in pnh                                  → Thu, 24 Sep 2026 01:30 UTC+7
 sunrise in pnh                               → Thu, 24 Sep 2026 05:50 UTC+7
 time in pnk                                  → Thu, 24 Sep 2026 01:30 WIB
@@ -3233,6 +3243,8 @@ time in pqc                                  → Thu, 24 Sep 2026 01:30 UTC+7
 sunrise in pqc                               → Thu, 24 Sep 2026 05:53 UTC+7
 time in prague                               → 20:30 CEST
 sunrise in prague                            → 06:50 CEST
+time in prc                                  → Thu, 24 Sep 2026 02:30 UTC+8
+sunrise in prc                               → <error: don't know where exactly "prc" is: name a city>
 time in pretoria                             → 20:30 SAST
 sunrise in pretoria                          → 05:56 SAST
 time in prg                                  → 20:30 CEST
@@ -3417,6 +3429,8 @@ time in rob                                  → <error: unknown place "rob">
 sunrise in rob                               → <error: unknown place "rob">
 time in roc                                  → 14:30 EDT
 sunrise in roc                               → 06:59 EDT
+time in rok                                  → Thu, 24 Sep 2026 03:30 KST
+sunrise in rok                               → <error: don't know where exactly "rok" is: name a city>
 time in rom                                  → 20:30 CEST
 sunrise in rom                               → 06:58 CEST
 time in romania                              → 21:30 EEST

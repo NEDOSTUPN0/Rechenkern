@@ -1928,3 +1928,42 @@ fn fourth_sweep_sheets() {
     assert_eq!(sheet("12\n18\n24\nlcm"), "72");
     assert_eq!(sheet("12\n18\n24\ngcd"), "6");
 }
+
+/// Causes the generated lines of `src/tests/models.rs` found, one line each.
+#[test]
+fn models() {
+    check(&[
+        ("Nov 1 to Dec 25", "1 month 3 weeks 3 days"),
+        ("Oct 5, 2026 to Oct 9, 2026 in workdays", "4 workdays"),
+        ("255 to oct", "0o377"),
+        ("12th of July 2025 + 35 days", "Sat, 16 Aug 2025"),
+        ("the 3rd of June 2023 + 35 days", "Sat, 8 Jul 2023"),
+        ("15th of June until 23rd of September", "3 months 1 week 1 day"),
+        ("between 5th of May and 12th of July", "2 months 1 week"),
+        ("the 15th of next month", "Thu, 15 Oct 2026"),
+        ("monday 9am to friday 5pm", "4 days 8 hours"),
+        ("tuesday 3pm to thursday 6am in hours", "39 hours"),
+        ("monday 9am to monday 5pm", "8 hours"),
+        ("$40 on books and $25 on food", "$65.00"),
+        ("I spent $500 on groceries, $20 on tickets, $4.00 on coffee", "$524.00"),
+        ("$900 on the 5th", "$900.00"),
+        ("increase 20 by 25%", "25"),
+        ("50 decreased by 10%", "45"),
+        ("reduce $80 by $5", "$75.00"),
+        ("20 is what % less than 25", "20%"),
+        ("25 is what % more than 20", "25%"),
+        ("% change from 1201 to 1045", "-12.98917569%"),
+        ("percentage change from 1000 to 1200", "20%"),
+        ("60 minutes in hours", "1 hour"),
+        ("24 hours in days", "1 day"),
+        ("3 weeks ago in days", "<error: can't convert a date to days>"),
+        ("in days", "<error: unexpected \"in\">"),
+        ("today in hours", "24 hours"),
+        ("memorial day", "<none>"),
+        ("km", "1 km"),
+        ("3pm NZ in London", "04:00 BST"),
+        ("2:30 in decimal", "2.5 hours"),
+        ("$1,234.56 to nearest dollar", "$1,235.00"),
+        ("$1,234.567 to nearest cent", "$1,234.57"),
+    ]);
+}

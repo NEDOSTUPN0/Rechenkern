@@ -1,14 +1,21 @@
 //! Tests over the whole engine: snapshots of many lines (`snapshots.rs`) and
 //! properties of random ones (`properties.rs`). `tests/calculations.rs` keeps
-//! the exact cases.
+//! the exact cases. `models.rs` checks lines against answers worked out apart from the engine.
 
+mod models;
 mod properties;
 mod snapshots;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 
 use jiff::tz::TimeZone;
 
+use crate::config::Now;
+use crate::eval::Env;
+use crate::rates::Rates;
+use crate::units::Unit;
+use crate::value::Quantity;
 use crate::{Calculator, Config, Number, RateTable};
 
 thread_local! {
@@ -56,4 +63,30 @@ fn answer(calc: &mut Calculator, line: &str) -> String {
         Ok(None) => "<none>".into(),
         Err(e) => format!("<error: {e}>"),
     }
+}
+
+/// Converts a quantity as the calculator does, with the test exchange rates.
+pub(super) fn convert(q: &Quantity, to: &Unit) -> crate::Result<Quantity> {
+    let config = config();
+    let rates = Rates::with_table(rates());
+    let vars = HashMap::new();
+    let env = Env {
+        config: &config,
+        now: Now::new(&config),
+        vars: &vars,
+        functions: &HashMap::new(),
+        depth: Cell::default(),
+        lines: &[],
+        tags: Vec::new(),
+        rates: &rates,
+        food_as: Cell::default(),
+        rate_date: Cell::default(),
+        rates_at_hand: Cell::default(),
+        inflation: None,
+        weather: None,
+        variables: None,
+        reads: Default::default(),
+        custom_call: Default::default(),
+    };
+    env.convert_quantity(q, to)
 }

@@ -229,7 +229,7 @@ fn weather() {
             ("visibility in Tokyo in miles", "14.91290861 mi"),
             ("weather conditions in Tokyo", "partly cloudy"),
             ("cloud cover in Tokyo", "<error: the weather provider doesn't know that>"),
-            ("pressure in psi", "<error: can't add pressure to a date>"),
+            ("pressure in psi", "<error: unexpected \"in\">"),
             ("weather in Gotham", "<error: unknown place \"Gotham\", did you mean \"Gotha\"?>"),
         ],
     );
